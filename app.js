@@ -3,7 +3,7 @@ let selected=null, timer, version=0, device='';
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}
 try{device=localStorage.getItem('daurah-device-v1');if(!device){device=crypto.randomUUID();localStorage.setItem('daurah-device-v1',device);}if(localStorage.getItem('daurah-device-v1')!==device)throw Error();$('device').textContent='ID pelayar: '+device.slice(0,8);}catch(e){message('Pelayar perlu membenarkan simpanan tempatan. Jangan gunakan mod peribadi.',true);$('submit').disabled=true;}
 async function api(data){
- if(!window.APP_CONFIG||!APP_CONFIG.API_URL||APP_CONFIG.API_URL.includes('https://script.google.com/macros/s/AKfycbySgKvhEPEPWPz5lS0Vho-YpEzzpFlgdiSjpAvzmIia3vTomg9wYd_W35KU293c9u6siA/exec'))throw Error('Urus setia: tetapkan URL Apps Script dalam config.js dahulu.');
+ if(!window.APP_CONFIG||!APP_CONFIG.API_URL||APP_CONFIG.API_URL.includes('PASTE_'))throw Error('Urus setia: tetapkan URL Apps Script dalam config.js dahulu.');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
  try{const response=await fetch(APP_CONFIG.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),redirect:'follow',signal:controller.signal,credentials:'omit'});let result;try{result=await response.json();}catch(e){throw Error('Respons tidak sah. Semak deployment Apps Script: Anyone, Execute as Me.');}if(!result.ok)throw Error(result.error||'Tidak berjaya. Cuba lagi.');return result;}finally{clearTimeout(timeout);}
 }
