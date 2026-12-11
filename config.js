@@ -1,1 +1,1 @@
-window.APP_CONFIG = { API_URL: "PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE" };
+window.APP_CONFIG = { API_URL: "https://script.google.com/macros/s/AKfycbySgKvhEPEPWPz5lS0Vho-YpEzzpFlgdiSjpAvzmIia3vTomg9wYd_W35KU293c9u6siA/exec" };
