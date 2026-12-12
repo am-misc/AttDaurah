@@ -10,16 +10,18 @@ label{font-size:14px}#msg{padding:0 16px;color:#922e21}#sum{padding:0 16px 8px;f
 .wrap{overflow:auto;max-height:75vh;margin:0 16px 24px;background:#fff;border-radius:10px}
 table{border-collapse:separate;border-spacing:0;font-size:13px}th,td{border-bottom:1px solid #e3ece7;border-right:1px solid #eef3f0;padding:7px 9px;text-align:center;white-space:nowrap}
 th{position:sticky;top:0;background:#e4f4eb;z-index:2}td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:#fff;z-index:1;max-width:210px;overflow:hidden;text-overflow:ellipsis}th:first-child{background:#e4f4eb;z-index:3}
+tfoot td{position:sticky;background:#fff7d6;font-weight:700}tfoot tr:nth-child(1) td{bottom:62px}tfoot tr:nth-child(2) td{bottom:31px}tfoot tr:nth-child(3) td{bottom:0}tfoot td:first-child{background:#fff7d6;z-index:2}
 .ok{color:#0a7a45;font-weight:700}.flag{color:#b36b00;font-weight:700}.pen{color:#7a3fb0;font-weight:700}
 </style></head><body>
 <header><h1>Laporan Kehadiran Daurah</h1></header>
 <div class="bar"><input id="key" type="password" placeholder="Kunci admin" autocomplete="off"><button id="load">Muat laporan</button>
 <label><input type="checkbox" id="onlyUsed" checked> Hanya sesi yang ada rekod</label>
+<label><input type="checkbox" id="showFlags" checked> Papar bendera (✓*)</label>
 <input id="filter" placeholder="Cari nama"><button class="alt" id="csv">Muat turun CSV</button></div>
 <div id="msg"></div><div id="sum"></div><div class="wrap"><table id="tbl"></table></div>
 <script src="config.js"></script>
 <script>
-const $=id=>document.getElementById(id);let DATA=null,ROWS=[],COLS=[];
+const $=id=>document.getElementById(id);let DATA=null,ROWS=[],COLS=[],TOT=null;
 function short(id){const m=/^D(\d+)S(\d+)$/.exec(id);return m?m[1]+'/12 S'+m[2]:id;}
 async function load(){
  $('msg').textContent='';$('load').disabled=true;
@@ -32,20 +34,24 @@ function render(){
  const att={};DATA.attendance.forEach(a=>{(att[a.person]=att[a.person]||{})[a.session]=a.status;});
  const used=new Set(DATA.attendance.map(a=>a.session));
  COLS=DATA.sessions.filter(s=>$('onlyUsed').checked?used.has(s.id):true);
- const q=$('filter').value.trim().toUpperCase();
- ROWS=DATA.people.filter(p=>p.type!=='TEST'&&(!q||p.name.toUpperCase().includes(q))).map(p=>{
-  const cells=COLS.map(c=>(att[p.id]||{})[c.id]||'');
-  return {name:p.name,type:p.type,cells,present:cells.filter(x=>x.indexOf('PRESENT')===0).length,pending:cells.filter(x=>x.indexOf('PENDING')===0).length};
- });
+ const people=DATA.people.filter(p=>p.type!=='TEST');
+ const all=people.map(p=>({p,cells:COLS.map(c=>(att[p.id]||{})[c.id]||'')}));
+ TOT={present:COLS.map((c,i)=>all.filter(r=>r.cells[i].indexOf('PRESENT')===0).length),flagged:COLS.map((c,i)=>all.filter(r=>/^PRESENT \(/.test(r.cells[i])).length),pending:COLS.map((c,i)=>all.filter(r=>r.cells[i].indexOf('PENDING')===0).length)};
+ const q=$('filter').value.trim().toUpperCase(),sf=$('showFlags').checked;
+ ROWS=all.filter(r=>!q||r.p.name.toUpperCase().includes(q)).map(r=>({name:r.p.name,type:r.p.type,cells:r.cells,present:r.cells.filter(x=>x.indexOf('PRESENT')===0).length,pending:r.cells.filter(x=>x.indexOf('PENDING')===0).length}));
  const t=$('tbl');t.replaceChildren();
- const hr=t.insertRow();['Nama'].concat(COLS.map(c=>short(c.id)),['Hadir','Pending']).forEach((h,i)=>{const th=document.createElement('th');th.textContent=h;if(i>0&&i<=COLS.length)th.title=COLS[i-1].label;hr.append(th);});
- ROWS.forEach(r=>{const tr=t.insertRow();let c=tr.insertCell();c.textContent=r.name+(r.type==='WALKIN'?' (walk-in)':'');c.title=r.name;
-  r.cells.forEach(x=>{c=tr.insertCell();if(!x){c.textContent='';}else if(x==='PRESENT'){c.textContent='✓';c.className='ok';}else if(x.indexOf('PRESENT')===0){c.textContent='✓*';c.className='flag';c.title=x;}else if(x.indexOf('PENDING')===0){c.textContent='?';c.className='pen';c.title=x;}else{c.textContent=x;}});
+ const head=t.createTHead().insertRow();['Nama'].concat(COLS.map(c=>short(c.id)),['Hadir','Pending']).forEach((h,i)=>{const th=document.createElement('th');th.textContent=h;if(i>0&&i<=COLS.length)th.title=COLS[i-1].label;head.append(th);});
+ const body=t.createTBody();
+ ROWS.forEach(r=>{const tr=body.insertRow();let c=tr.insertCell();c.textContent=r.name+(r.type==='WALKIN'?' (walk-in)':'');c.title=r.name;
+  r.cells.forEach(x=>{c=tr.insertCell();if(x==='PRESENT'||(!sf&&x.indexOf('PRESENT')===0)){c.textContent='✓';c.className='ok';}else if(x.indexOf('PRESENT')===0){c.textContent='✓*';c.className='flag';c.title=x;}else if(x.indexOf('PENDING')===0){c.textContent='?';c.className='pen';c.title=x;}else if(x){c.textContent=x;}});
   c=tr.insertCell();c.textContent=r.present;c=tr.insertCell();c.textContent=r.pending||'';});
- $('sum').textContent=ROWS.length+' peserta · '+COLS.length+' sesi · ✓ = hadir, ✓* = hadir tetapi ditanda (hover untuk butiran), ? = menunggu pengesahan';
+ const foot=t.createTFoot();
+ [['Jumlah hadir',TOT.present],['Daripada itu ditanda',TOT.flagged],['Pending',TOT.pending]].forEach(([label,arr])=>{const tr=foot.insertRow();let c=tr.insertCell();c.textContent=label;arr.forEach(n=>{c=tr.insertCell();c.textContent=n;});tr.insertCell();tr.insertCell();});
+ $('sum').textContent=people.length+' peserta · '+COLS.length+' sesi · ✓ hadir, ✓* hadir tetapi ditanda, ? menunggu pengesahan. Jumlah di bawah merangkumi semua peserta (tidak terkesan oleh carian).';
 }
 function csvCell(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}
 $('csv').onclick=()=>{if(!DATA)return;const lines=[['Nama','Jenis'].concat(COLS.map(c=>c.id),['Hadir','Pending'])];ROWS.forEach(r=>lines.push([r.name,r.type].concat(r.cells,[r.present,r.pending])));
+ lines.push(['Jumlah hadir',''].concat(TOT.present,['','']));lines.push(['Ditanda',''].concat(TOT.flagged,['','']));lines.push(['Pending',''].concat(TOT.pending,['','']));
  const blob=new Blob(['\ufeff'+lines.map(l=>l.map(csvCell).join(',')).join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kehadiran.csv';a.click();};
-$('load').onclick=load;$('onlyUsed').onchange=()=>DATA&&render();$('filter').oninput=()=>DATA&&render();
+$('load').onclick=load;['onlyUsed','showFlags'].forEach(i=>$(i).onchange=()=>DATA&&render());$('filter').oninput=()=>DATA&&render();
 </script></body></html>
